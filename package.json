@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@alicloud/alidns20150109": "4.6.1",
-    "@alicloud/openapi-core": "1.0.9",
-    "@darabonba/typescript": "1.0.6"
+    "@alicloud/openapi-core": "1.0.10",
+    "@darabonba/typescript": "1.0.7"
   }
 }
