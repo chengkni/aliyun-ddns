@@ -1,0 +1,38 @@
+name: Cleanup legacy release
+
+# 一次性清理：删除旧的 ddns-2.1.0 Release，保留同名 git tag。
+# 由 Action 执行，不需要手动改 tag。
+#
+# 用法：Actions → Cleanup legacy release → Run workflow → confirm 输入 DELETE。
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "输入 DELETE 确认删除 ddns-2.1.0 Release（保留 git tag）"
+        required: true
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  delete:
+    name: 删除 ddns-2.1.0 Release
+    if: github.event.inputs.confirm == 'DELETE'
+    runs-on: ubuntu-latest
+    steps:
+      - name: 删除 Release（保留 tag）
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="ddns-2.1.0"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag 不存在，跳过"
+            exit 0
+          fi
+
+          # 不加 --cleanup-tag，git tag 会保留
+          gh release delete "$tag" --repo "$GITHUB_REPOSITORY" --yes
+          echo "已删除 Release $tag；git tag 保留"
