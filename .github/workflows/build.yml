@@ -115,7 +115,7 @@ jobs:
             fi
 
             # 两个架构的 tar.gz 都必须在 1MB 以上；只看数量会把空包当成完整
-            good=$(gh release view "ddns-${version}" --repo "$GITHUB_REPOSITORY" \
+            good=$(gh release view "ddns-${version}-fp-${hash}" --repo "$GITHUB_REPOSITORY" \
               --json assets \
               --jq '[.assets[] | select(.name | endswith(".tar.gz")) | select(.size > 1000000)] | length' \
               2>/dev/null || echo 0)
@@ -262,20 +262,26 @@ jobs:
           IMAGE: ${{ needs.check.outputs.image }}
         run: |
           set -eux
-          tag="ddns-${VERSION}"
+          release_tag="ddns-${VERSION}-fp-${FP}"
+          image_tag="ddns-${VERSION}"
 
           notes=$(cat <<EOF
           aliyun-ddns **v${VERSION}**，由 GitHub Actions 自动构建。
 
+          - Release 标签：\`${release_tag}\`（按构建输入生成，不可变）
+          - 镜像标签：\`${image_tag}\`（可变便利标签）、\`fp-${FP}\`（不可变）
+          - 提交：\`${GITHUB_SHA}\`
+
           #### Docker 镜像
 
           ~~~
-          docker pull ghcr.io/${IMAGE}:${tag}
+          docker pull ghcr.io/${IMAGE}:${image_tag}
+          # 可复现版本：
+          docker pull ghcr.io/${IMAGE}:fp-${FP}
           ~~~
 
           支持 \`linux/amd64\` 与 \`linux/arm64\`。同一次构建还会打上
-          \`latest\`（默认分支最新）、\`fp-${FP}\`（构建指纹，不可变）、
-          \`sha-<提交>\`（对应提交）等标签。
+          \`latest\`（默认分支最新）、\`sha-<提交>\`（对应提交）等标签。
 
           #### 离线镜像归档
 
@@ -289,7 +295,7 @@ jobs:
           docker load < aliyun-ddns-image_${VERSION}_linux_amd64.tar.gz
           ~~~
 
-          加载出来的镜像名与 GHCR 上完全一致（\`ghcr.io/${IMAGE}:${tag}\`），
+          加载出来的镜像名与 GHCR 上完全一致（\`ghcr.io/${IMAGE}:${image_tag}\`），
           所以 docker-compose.yml 里的 \`image:\` 不用改。
 
           #### 构建信息
@@ -299,14 +305,14 @@ jobs:
           EOF
           )
 
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
-              --title "aliyun-ddns ${VERSION}" --notes "$notes"
+          if gh release view "$release_tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release edit "$release_tag" --repo "$GITHUB_REPOSITORY" \
+              --title "aliyun-ddns ${VERSION} (fp-${FP})" --notes "$notes"
           else
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
-              --target "$GITHUB_SHA" --title "aliyun-ddns ${VERSION}" --notes "$notes"
+            gh release create "$release_tag" --repo "$GITHUB_REPOSITORY" \
+              --target "$GITHUB_SHA" --title "aliyun-ddns ${VERSION} (fp-${FP})" --notes "$notes"
           fi
 
-          gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber \
+          gh release upload "$release_tag" --repo "$GITHUB_REPOSITORY" --clobber \
             "aliyun-ddns-image_${VERSION}_linux_${{ matrix.arch }}.tar.gz" \
             "aliyun-ddns-image_${VERSION}_linux_${{ matrix.arch }}.tar.gz.sha256"

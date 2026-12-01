@@ -12,7 +12,7 @@
 ## 镜像
 
 ```
-ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0   # 版本标签
+ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0   # 版本标签（可变）
 ghcr.io/chengkni/aliyun-ddns:latest       # 默认分支最新
 ghcr.io/chengkni/aliyun-ddns:fp-<指纹>    # 不可变，按构建输入定位
 ghcr.io/chengkni/aliyun-ddns:sha-<提交>   # 对应提交
@@ -22,6 +22,8 @@ ghcr.io/chengkni/aliyun-ddns:sha-<提交>   # 对应提交
 
 > `latest` **不会自动更新**，仍然要显式 `docker compose pull`。想要每次启动都拉最新，再加 `pull_policy: always`——代价是某次重启后行为可能和之前不同。
 > 需要完全可复现时用 `fp-<指纹>` 或 `sha-<提交>`。
+>
+> `ddns-<版本>` 是**可变标签**：同一版本重新构建会覆盖它。每次构建会创建一个不可变 Release，标签为 `ddns-<版本>-fp-<指纹>`，离线归档挂在该 Release 下；旧的 `ddns-<版本>` Release 仅在首次构建时创建，不再原地覆盖。
 
 ## 运行
 
@@ -88,7 +90,7 @@ docker run --rm --network host \
 - **构建指纹**：`应用版本 + package-lock 哈希 + 源码哈希 + Dockerfile 哈希 + node:22-alpine 的 digest`。定时任务只在指纹变化时构建。
 - **多架构**：`linux/amd64` + `linux/arm64`（buildx + QEMU）。
 - **依赖更新**：Dependabot 每周提 npm / GitHub Actions 的 PR；minor / patch 在 CI 通过后自动合并，major 留人工。基础镜像走浮动 tag，由每日指纹探测跟随补丁。
-- **离线归档**：每次构建把两个架构的镜像 `docker save` 后附到 `ddns-<版本>` 的 GitHub Release，国内拉 GHCR 慢时可直接下载 `docker load`。
+- **离线归档**：每次构建把两个架构的镜像 `docker save` 后附到 `ddns-<版本>-fp-<指纹>` 的 GitHub Release，国内拉 GHCR 慢时可直接下载 `docker load`。每个指纹一个 Release，依赖或基础镜像变化会自然产生新 Release。
 
 > **自动合并的前提**：仓库 Settings → General 打开 **Allow auto-merge**；给 `main` 配分支保护，要求 `测试` 检查通过、且必须走 PR。没有分支保护时 `gh pr merge --auto` 可能在测试完成前就合并。
 
