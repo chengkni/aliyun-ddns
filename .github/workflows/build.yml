@@ -316,3 +316,42 @@ jobs:
           gh release upload "$release_tag" --repo "$GITHUB_REPOSITORY" --clobber \
             "aliyun-ddns-image_${VERSION}_linux_${{ matrix.arch }}.tar.gz" \
             "aliyun-ddns-image_${VERSION}_linux_${{ matrix.arch }}.tar.gz.sha256"
+
+  # ============================================================ 遗留标记
+  # 2026-12-01 之前的 ddns-2.1.0 Release 是可变条目，资产已被同版本构建覆盖。
+  # 由 Action 统一标记，避免人工编辑 Release/tag。
+  legacy:
+    name: 标记遗留 Release
+    needs: check
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: 标记 ddns-2.1.0 为遗留
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="ddns-2.1.0"
+          if ! gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "没有 $tag，跳过"
+            exit 0
+          fi
+
+          notes=$(cat <<'EOF'
+          > **遗留条目（legacy）**
+          >
+          > 此 Release 创建于 2026-11-09，tag 指向 `cbc6955`；资产在 2026-11-30 被同版本构建原地覆盖，标签与内容已不对应。
+          >
+          > 请勿用于版本判断或回滚。请使用：
+          >
+          > - 指纹 Release：`ddns-2.1.0-fp-7695df48f472`（每个构建一个）
+          > - 不可变镜像：`ghcr.io/chengkni/aliyun-ddns:sha-<提交>`
+          >
+          > 历史：11-30 被覆盖的构建对应 `sha-bd8112b`；12-01 的新发布策略构建对应 `sha-ba23eef`。
+          EOF
+          )
+
+          gh release edit "$tag" --repo "$GITHUB_REPOSITORY" \
+            --title "aliyun-ddns 2.1.0（遗留）" --notes "$notes"
