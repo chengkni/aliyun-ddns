@@ -232,9 +232,21 @@ jobs:
           name="aliyun-ddns-image_${VERSION}_linux_${{ matrix.arch }}"
 
           # 按架构直接从 registry 导出，不依赖 docker save 对多架构 tag 的处理
-          skopeo copy --retry-times 3 \
-            --override-os linux --override-arch "${{ matrix.arch }}" \
-            "docker://${ref}" "docker-archive:${name}.tar:${ref}"
+          # 外层再包一层重试，应对 ghcr/网络的临时抖动
+          for attempt in 1 2 3; do
+            rm -f "${name}.tar"
+            if skopeo copy --retry-times 5 \
+              --override-os linux --override-arch "${{ matrix.arch }}" \
+              "docker://${ref}" "docker-archive:${name}.tar:${ref}"; then
+              break
+            fi
+            if [ "${attempt}" = 3 ]; then
+              echo "skopeo 连续失败 3 次"
+              exit 1
+            fi
+            echo "skopeo 失败，重试 ${attempt}/3"
+            sleep 10
+          done
 
           # 空包/半包直接失败，不进入上传
           test -s "${name}.tar"
