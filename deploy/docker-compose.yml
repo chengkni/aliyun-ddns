@@ -6,7 +6,7 @@ name: aliyun-ddns
 
 services:
   ddns:
-    image: ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0
+    image: ghcr.io/chengkni/aliyun-ddns:build-33
     container_name: aliyun-ddns
     restart: unless-stopped
     init: true
