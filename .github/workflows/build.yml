@@ -341,7 +341,7 @@ jobs:
       - name: 更新并推送 deploy/docker-compose.yml
         env:
           IMAGE: ${{ needs.check.outputs.image }}
-          BUILD_TAG: build-${{ github.run_number }}
+          IMAGE_TAG: ddns-${{ needs.check.outputs.version }}
         run: |
           set -euo pipefail
           git config user.name "github-actions[bot]"
@@ -350,16 +350,16 @@ jobs:
 
           for attempt in 1 2 3; do
             git pull --rebase origin main
-            sed -i -E "s|image: ghcr\.io/.*/aliyun-ddns:.*|image: ghcr.io/${IMAGE}:${BUILD_TAG}|" "$file"
+            sed -i -E "s|image: ghcr\.io/.*/aliyun-ddns:.*|image: ghcr.io/${IMAGE}:${IMAGE_TAG}|" "$file"
             grep -n 'image:' "$file"
             git add "$file"
 
             if git diff --cached --quiet; then
-              echo "已经是 ${BUILD_TAG}，跳过"
+              echo "已经是 ${IMAGE_TAG}，跳过"
               exit 0
             fi
 
-            git commit -m "chore(deploy): 更新镜像标签到 ${BUILD_TAG}"
+            git commit -m "chore(deploy): 更新镜像标签到 ${IMAGE_TAG}"
             if git push origin HEAD:main; then
               echo "已推送"
               exit 0

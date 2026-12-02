@@ -44,25 +44,27 @@ A 记录拉取完成：N 个 RR
 
 `INTERVAL_SECONDS` 最低 60。降得更低前，确认阿里云 API 配额和 IP 回显服务的频率限制。
 
-## 自动更新镜像标签
+## 版本标签与更新
 
-每次构建成功后，Action 会把 `deploy/docker-compose.yml` 的 `image:` 更新为本次构建的
-不可变标签 `build-<run>` 并提交回仓库。因此：
+`deploy/docker-compose.yml` 使用 `ddns-<package.json 版本>`（当前 `ddns-2.1.0`）。
+同一版本内的重新构建会移动这个可变标签，所以每次部署执行：
 
 ```bash
 git pull
 cd deploy
+docker compose pull      # 拉取当前版本的最新构建
 docker compose up -d
 ```
 
-就能拿到这次构建的镜像；`build-<run>` 与本次 Git commit、构建指纹一一对应。
+Action 只在 `package.json` 版本变化时（例如 `2.1.0` → `2.1.1`）更新 compose 的标签并提交；
+同版本构建不需要改 compose，靠 `docker compose pull` 获取最新镜像。
 
 ## 镜像与回滚
 
 | 标签 | 含义 |
 |---|---|
-| `build-<run>` | 本次构建，Action 自动写入 compose（不可变） |
-| `ddns-2.1.0` | 2.1.0 的最新构建（可变） |
+| `ddns-<版本>` | 该版本的最新构建（可变，compose 使用） |
+| `build-<run>` | 某次构建（不可变，精确回滚） |
 | `latest` | 默认分支最新构建（可变） |
 | `fp-<指纹>` | 按构建输入定位 |
 | `sha-<提交>` | 按提交定位（回滚首选） |

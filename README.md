@@ -22,9 +22,10 @@ ghcr.io/chengkni/aliyun-ddns:sha-<提交>   # 对应提交
 
 公开镜像，`docker pull` 不需要登录 GitHub。
 
-> `deploy/docker-compose.yml` 由 Action 在每次构建成功后自动更新到
-> `ghcr.io/chengkni/aliyun-ddns:build-<run>`。使用方 `git pull` 后
-> `docker compose up -d` 即可拿到这次构建，不需要手动改版本号。
+> `deploy/docker-compose.yml` 使用 `ddns-<package.json 版本>`（当前 `ddns-2.1.0`）。
+> 同一版本内的重新构建会移动这个可变标签；部署时 `git pull` 后在 `deploy/`
+> 执行 `docker compose pull && docker compose up -d`。Action 只在版本号变化时
+> 更新 compose 的标签。
 
 > `latest` **不会自动更新**，仍然要显式 `docker compose pull`。想要每次启动都拉最新，再加 `pull_policy: always`——代价是某次重启后行为可能和之前不同。
 > 需要完全可复现时用 `fp-<指纹>` 或 `sha-<提交>`。
