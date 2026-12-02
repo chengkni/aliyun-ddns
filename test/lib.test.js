@@ -9,6 +9,7 @@ const {
   extractIp,
   parseUrls,
   parseSubdomains,
+  indexRecordsByRr,
 } = require('../src/lib');
 
 test('normalizeIp 去括号、zone id、统一小写', () => {
@@ -78,4 +79,24 @@ test('parseSubdomains 去重并校验', () => {
   assert.throws(() => parseSubdomains(''), /不能为空/);
   assert.throws(() => parseSubdomains('bad/name'), /不合法/);
   assert.throws(() => parseSubdomains('llm..home'), /不合法/);
+});
+
+test('indexRecordsByRr 按 RR 建索引并过滤类型', () => {
+  const records = [
+    { RR: 'llm', type: 'A', value: '1.1.1.1' },
+    { RR: 'LLM', type: 'A', value: '2.2.2.2' },
+    { RR: 'llm', type: 'AAAA', value: '2001:db8::1' },
+    { RR: 'home', type: 'A', value: '3.3.3.3' },
+  ];
+
+  const a = indexRecordsByRr(records, 'A');
+  assert.equal(a.size, 2);
+  assert.deepEqual(a.get('llm').map((r) => r.value), ['1.1.1.1', '2.2.2.2']);
+  assert.deepEqual(a.get('home').map((r) => r.value), ['3.3.3.3']);
+
+  const aaaa = indexRecordsByRr(records, 'AAAA');
+  assert.equal(aaaa.size, 1);
+  assert.equal(aaaa.get('llm').length, 1);
+
+  assert.equal(indexRecordsByRr(null, 'A').size, 0);
 });

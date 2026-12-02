@@ -1,0 +1,8 @@
+# 敏感配置
+.env
+.env.*
+!.env.example
+
+# 运行时/分发产物
+*.tar.gz
+*.log

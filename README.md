@@ -5,6 +5,7 @@
 - 官方 `@alicloud/alidns20150109` v2 SDK
 - IPv4 始终维护，IPv6 可选（`ENABLE_IPV6`，默认关闭）
 - 只更新 `SUBDOMAINS` 里列出的 RR
+- 每轮只拉一次全量记录，按 RR 比对；只对变化的记录发更新请求
 - 拒绝把私网、回环、链路本地、ULA、CGNAT 地址写入 DNS
 - `DRY_RUN=1` 只查询不写入；`RUN_ONCE=1` 跑一轮退出
 - 容器非 root、只读文件系统、`cap_drop: ALL`，不监听任何端口
@@ -14,11 +15,16 @@
 ```
 ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0   # 版本标签（可变）
 ghcr.io/chengkni/aliyun-ddns:latest       # 默认分支最新
+ghcr.io/chengkni/aliyun-ddns:build-<run>  # 本次构建（deploy compose 自动指向）
 ghcr.io/chengkni/aliyun-ddns:fp-<指纹>    # 不可变，按构建输入定位
 ghcr.io/chengkni/aliyun-ddns:sha-<提交>   # 对应提交
 ```
 
 公开镜像，`docker pull` 不需要登录 GitHub。
+
+> `deploy/docker-compose.yml` 由 Action 在每次构建成功后自动更新到
+> `ghcr.io/chengkni/aliyun-ddns:build-<run>`。使用方 `git pull` 后
+> `docker compose up -d` 即可拿到这次构建，不需要手动改版本号。
 
 > `latest` **不会自动更新**，仍然要显式 `docker compose pull`。想要每次启动都拉最新，再加 `pull_policy: always`——代价是某次重启后行为可能和之前不同。
 > 需要完全可复现时用 `fp-<指纹>` 或 `sha-<提交>`。
@@ -69,7 +75,7 @@ docker run --rm --network host \
 | `DOMAIN` | 是 | — | 主域名 |
 | `SUBDOMAINS` | 是 | — | 逗号分隔的 RR 列表 |
 | `RECORD_TTL` | 否 | `600` | A / AAAA 的 TTL（秒） |
-| `INTERVAL_SECONDS` | 否 | `600` | 轮询间隔（秒） |
+| `INTERVAL_SECONDS` | 否 | `120` | 轮询间隔（秒），最低 60 |
 | `IP_URLS` | 否 | oray / 4.ipw.cn / ipify / ifconfig.me | IPv4 探测源，按顺序回退 |
 | `ENABLE_IPV6` | 否 | `0` | 是否同时维护 AAAA |
 | `IPV6_URLS` | 否 | 6.ipw.cn / ipv6.icanhazip.com / ipv6.ident.me | IPv6 探测源 |

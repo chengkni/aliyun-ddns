@@ -1,0 +1,7 @@
+# 当前 compose 只 pull GHCR 镜像，不构建；
+# 保留此文件用于将来本地构建，防止 .env 进入构建上下文。
+.env
+.env.*
+.git
+*.tar.gz
+*.log

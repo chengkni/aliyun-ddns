@@ -105,6 +105,18 @@ function parseSubdomains(raw) {
   return result;
 }
 
+/** 把 DescribeDomainRecords 返回的记录按 RR（小写）建索引，并过滤记录类型。 */
+function indexRecordsByRr(records, type) {
+  const byRr = new Map();
+  for (const record of records || []) {
+    if (String(record.type || '').toUpperCase() !== type) continue;
+    const key = String(record.RR || '').toLowerCase();
+    if (!byRr.has(key)) byRr.set(key, []);
+    byRr.get(key).push(record);
+  }
+  return byRr;
+}
+
 module.exports = {
   normalizeIp,
   isPublicIPv4,
@@ -112,4 +124,5 @@ module.exports = {
   extractIp,
   parseUrls,
   parseSubdomains,
+  indexRecordsByRr,
 };

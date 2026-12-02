@@ -29,6 +29,7 @@ const {
   extractIp,
   parseUrls,
   parseSubdomains,
+  indexRecordsByRr,
 } = require('./lib');
 
 const {
@@ -37,7 +38,7 @@ const {
   DOMAIN = '',
   SUBDOMAINS = '',
   RECORD_TTL = '600',
-  INTERVAL_SECONDS = '600',
+  INTERVAL_SECONDS = '120',
   IP_URLS = 'https://ddns.oray.com/checkip,https://4.ipw.cn,https://api.ipify.org,https://ifconfig.me/ip',
   IPV6_URLS = 'https://6.ipw.cn,https://ipv6.icanhazip.com,https://ipv6.ident.me',
   IP_TIMEOUT_MS = '10000',
@@ -53,7 +54,7 @@ const DRY = boolEnv(DRY_RUN);
 const RUN_ONCE_ENABLED = boolEnv(RUN_ONCE);
 const IPV6_ENABLED = boolEnv(ENABLE_IPV6);
 const TTL = Number.parseInt(RECORD_TTL, 10) || 600;
-const INTERVAL_MS = Math.max(60, Number.parseInt(INTERVAL_SECONDS, 10) || 600) * 1000;
+const INTERVAL_MS = Math.max(60, Number.parseInt(INTERVAL_SECONDS, 10) || 120) * 1000;
 const FETCH_TIMEOUT_MS = Math.max(1000, Number.parseInt(IP_TIMEOUT_MS, 10) || 10_000);
 
 function log(...args) {
@@ -118,21 +119,35 @@ async function fetchPublicIp({ label, urls, isValid, version }) {
   throw new Error(`所有 ${label} 来源均失败：\n  ${failures.join('\n  ')}`);
 }
 
-async function listRecords(rr, type) {
-  const request = new DescribeDomainRecordsRequest({
-    domainName: DOMAIN,
-    RRKeyWord: rr,
-    typeKeyWord: type,
-    pageNumber: 1,
-    pageSize: 100,
-  });
-  const response = await client.describeDomainRecordsWithOptions(request, runtime);
-  const records = response?.body?.domainRecords?.record || [];
+async function listAllRecords(type) {
+  const byRr = new Map();
+  let pageNumber = 1;
+  let fetched = 0;
+  let total = Infinity;
 
-  // RRKeyWord 是模糊匹配，这里再按 RR 和类型做一次精确过滤
-  return records.filter(
-    (record) => record.RR === rr && String(record.type || '').toUpperCase() === type,
-  );
+  // 每轮只拉一次全量记录，按 RR 建索引；18 个子域名不再各查一次
+  while (pageNumber <= 20) {
+    const request = new DescribeDomainRecordsRequest({
+      domainName: DOMAIN,
+      typeKeyWord: type,
+      pageNumber,
+      pageSize: 500,
+    });
+    const response = await client.describeDomainRecordsWithOptions(request, runtime);
+    const records = response?.body?.domainRecords?.record || [];
+
+    for (const [key, items] of indexRecordsByRr(records, type)) {
+      if (!byRr.has(key)) byRr.set(key, []);
+      byRr.get(key).push(...items);
+    }
+
+    fetched += records.length;
+    total = Number(response?.body?.totalCount) || fetched;
+    if (records.length === 0 || fetched >= total) break;
+    pageNumber += 1;
+  }
+
+  return byRr;
 }
 
 async function addRecord(rr, ip, type) {
@@ -162,8 +177,8 @@ async function updateRecord(record, ip, type) {
   );
 }
 
-async function syncOne(rr, ip, type) {
-  const records = await listRecords(rr, type);
+async function syncOne(rr, ip, type, recordsByRr) {
+  const records = recordsByRr.get(rr.toLowerCase()) || [];
   const record = records[0];
 
   if (record && record.value === ip) {
@@ -232,9 +247,18 @@ async function tick() {
   const stats = { added: 0, updated: 0, unchanged: 0, 'dry-run': 0, failed: 0 };
 
   for (const family of families) {
+    let recordsByRr;
+    try {
+      recordsByRr = await listAllRecords(family.type);
+      log(`${family.type} 记录拉取完成：${recordsByRr.size} 个 RR`);
+    } catch (error) {
+      log(`拉取 ${family.type} 记录失败，本轮跳过：${error.message}`);
+      continue;
+    }
+
     for (const rr of subdomains) {
       try {
-        const result = await syncOne(rr, family.ip, family.type);
+        const result = await syncOne(rr, family.ip, family.type, recordsByRr);
         stats[result] = (stats[result] || 0) + 1;
       } catch (error) {
         stats.failed += 1;

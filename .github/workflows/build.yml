@@ -177,6 +177,7 @@ jobs:
           tags: |
             type=raw,value=ddns-${{ needs.check.outputs.version }}
             type=raw,value=fp-${{ needs.check.outputs.fingerprint }}
+            type=raw,value=build-${{ github.run_number }}
             type=raw,value=latest,enable={{is_default_branch}}
             type=semver,pattern={{version}}
             type=sha,format=short,prefix=sha-
@@ -281,7 +282,9 @@ jobs:
           ~~~
 
           支持 \`linux/amd64\` 与 \`linux/arm64\`。同一次构建还会打上
-          \`latest\`（默认分支最新）、\`sha-<提交>\`（对应提交）等标签。
+          \`latest\`（默认分支最新）、\`fp-${FP}\`（构建指纹，不可变）、
+          \`build-${GITHUB_RUN_NUMBER}\`（本次构建，不可变）、
+          \`sha-<提交>\`（对应提交）等标签。
 
           #### 离线镜像归档
 
@@ -316,3 +319,54 @@ jobs:
           gh release upload "$release_tag" --repo "$GITHUB_REPOSITORY" --clobber \
             "aliyun-ddns-image_${VERSION}_linux_${{ matrix.arch }}.tar.gz" \
             "aliyun-ddns-image_${VERSION}_linux_${{ matrix.arch }}.tar.gz.sha256"
+
+  # ============================================================ 部署标签
+  # 每次构建成功后，把 deploy/docker-compose.yml 的 image 更新为本次构建的
+  # 不可变 build-<run>，并提交回 main。用户 git pull 后 up -d 即可拿到这次构建。
+  update-deploy:
+    name: 更新 deploy 镜像标签
+    needs: [check, image]
+    if: >-
+      needs.check.outputs.build == 'true' &&
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: 更新并推送 deploy/docker-compose.yml
+        env:
+          IMAGE: ${{ needs.check.outputs.image }}
+          BUILD_TAG: build-${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          file=deploy/docker-compose.yml
+
+          for attempt in 1 2 3; do
+            git pull --rebase origin main
+            sed -i -E "s|image: ghcr\.io/.*/aliyun-ddns:.*|image: ghcr.io/${IMAGE}:${BUILD_TAG}|" "$file"
+            grep -n 'image:' "$file"
+            git add "$file"
+
+            if git diff --cached --quiet; then
+              echo "已经是 ${BUILD_TAG}，跳过"
+              exit 0
+            fi
+
+            git commit -m "chore(deploy): 更新镜像标签到 ${BUILD_TAG}"
+            if git push origin HEAD:main; then
+              echo "已推送"
+              exit 0
+            fi
+
+            echo "push 失败，重试 ${attempt}/3"
+            sleep 5
+          done
+
+          exit 1

@@ -1,0 +1,39 @@
+# DDNS 独立部署（只包含 aliyun-ddns）
+#
+# 项目名固定为 aliyun-ddns；容器名同为 aliyun-ddns。
+# 镜像由 GitHub Actions 构建并推送到 GHCR，部署方只 pull、不本地构建。
+name: aliyun-ddns
+
+services:
+  ddns:
+    image: ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0
+    container_name: aliyun-ddns
+    restart: unless-stopped
+    init: true
+    # IPv6 探测需要宿主网络栈；容器不监听端口，host 网络只用于出站
+    network_mode: host
+    read_only: true
+    user: "65534:65534"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      # 以下四项在 .env 里设置；空默认值避免群晖上 .env 缺失时 compose 直接报错
+      ALIYUN_ACCESS_KEY_ID: ${ALIYUN_ACCESS_KEY_ID:-}
+      ALIYUN_ACCESS_KEY_SECRET: ${ALIYUN_ACCESS_KEY_SECRET:-}
+      DOMAIN: ${DOMAIN:-}
+      SUBDOMAINS: ${SUBDOMAINS:-}
+      RECORD_TTL: ${RECORD_TTL:-600}
+      INTERVAL_SECONDS: ${INTERVAL_SECONDS:-120}
+      IP_URLS: ${IP_URLS:-https://ddns.oray.com/checkip,https://4.ipw.cn,https://api.ipify.org,https://ifconfig.me/ip}
+      IPV6_URLS: ${IPV6_URLS:-https://6.ipw.cn,https://ipv6.icanhazip.com,https://ipv6.ident.me}
+      ENABLE_IPV6: ${ENABLE_IPV6:-0}
+      DRY_RUN: ${DRY_RUN:-0}
+      RUN_ONCE: ${RUN_ONCE:-0}
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
