@@ -83,3 +83,15 @@ docker compose up -d --force-recreate
 - `network_mode: host` 只用于 IPv6 探测，不暴露任何监听端口。
 
 > 不要再运行第二个名为 `aliyun-ddns` 的容器（`container_name` 冲突）。切换部署位置前，先停掉旧的同名容器。
+
+## 日志保留
+
+`docker-compose.yml` 的 json-file 轮转参数支持从 `.env` 配置：
+
+```dotenv
+LOG_MAX_SIZE=20m   # 单个日志文件上限
+LOG_MAX_FILE=7     # 保留文件数上限
+```
+
+- 默认 `20m × 7`，总上限约 140MB；按当前约 1.7MB/天，可回溯约 80 天。
+- 留空时使用 compose 里的默认值；修改后执行 `docker compose up -d` 重建容器生效（不会改变解析记录）。
