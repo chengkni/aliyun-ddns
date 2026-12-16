@@ -99,7 +99,7 @@ docker run --rm --network host \
 - **依赖更新**：Dependabot 每周提 npm / GitHub Actions 的 PR；minor / patch 在 CI 通过后自动合并，major 留人工。基础镜像走浮动 tag，由每日指纹探测跟随补丁。
 - **离线归档**：每次构建把两个架构的镜像 `docker save` 后附到 `ddns-<版本>-fp-<指纹>` 的 GitHub Release，国内拉 GHCR 慢时可直接下载 `docker load`。每个指纹一个 Release，依赖或基础镜像变化会自然产生新 Release。
 
-> **自动合并的前提**：仓库 Settings → General 打开 **Allow auto-merge**；给 `main` 配分支保护，要求 `测试` 检查通过、且必须走 PR。没有分支保护时 `gh pr merge --auto` 可能在测试完成前就合并。
+> **自动合并的前提**：仓库 Settings → General 打开 **Allow auto-merge**；给 `master` 配分支保护，要求 `测试` 检查通过、且必须走 PR。没有分支保护时 `gh pr merge --auto` 可能在测试完成前就合并。
 
 ## 安全
 
