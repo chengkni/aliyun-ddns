@@ -77,7 +77,7 @@ docker run --rm --network host \
 | `SUBDOMAINS` | 是 | — | 逗号分隔的 RR 列表 |
 | `RECORD_TTL` | 否 | `600` | A / AAAA 的 TTL（秒） |
 | `INTERVAL_SECONDS` | 否 | `120` | 轮询间隔（秒），最低 60 |
-| `IP_URLS` | 否 | oray / 4.ipw.cn / ipify / ifconfig.me | IPv4 探测源，按顺序回退 |
+| `IP_URLS` | 否 | oray / ip.3322.net / myip.ipip.net | IPv4 探测源，按顺序回退；必须使用国内直连源，避免经代理出口时拿到 VPS IP |
 | `ENABLE_IPV6` | 否 | `0` | 是否同时维护 AAAA |
 | `IPV6_URLS` | 否 | 6.ipw.cn / ipv6.icanhazip.com / ipv6.ident.me | IPv6 探测源 |
 | `DRY_RUN` | 否 | `0` | `1` = 只查询不写入 |

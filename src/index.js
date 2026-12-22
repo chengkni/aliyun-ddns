@@ -39,7 +39,7 @@ const {
   SUBDOMAINS = '',
   RECORD_TTL = '600',
   INTERVAL_SECONDS = '120',
-  IP_URLS = 'https://ddns.oray.com/checkip,https://4.ipw.cn,https://api.ipify.org,https://ifconfig.me/ip',
+  IP_URLS = 'https://ddns.oray.com/checkip,https://ip.3322.net,https://myip.ipip.net',
   IPV6_URLS = 'https://6.ipw.cn,https://ipv6.icanhazip.com,https://ipv6.ident.me',
   IP_TIMEOUT_MS = '10000',
   ENABLE_IPV6 = '0',
