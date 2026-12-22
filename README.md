@@ -101,6 +101,18 @@ docker run --rm --network host \
 
 > **自动合并的前提**：仓库 Settings → General 打开 **Allow auto-merge**；给 `master` 配分支保护，要求 `测试` 检查通过、且必须走 PR。没有分支保护时 `gh pr merge --auto` 可能在测试完成前就合并。
 
+### 本地构建
+
+拉取最新代码后不依赖 GitHub Actions，直接用本机 Docker 构建镜像（先跑本地测试）：
+
+```bash
+git pull
+./scripts/build.sh --yes              # 构建 chengkni/aliyun-ddns:local
+./scripts/build.sh --dry-run          # 只打印构建计划
+```
+
+在 `deploy/.env` 中设置 `ALIYUN_DDNS_IMAGE=chengkni/aliyun-ddns:local` 后，用 `docker compose up -d --force-recreate` 使用本地镜像；删除该变量即可切回 GHCR 发布镜像。脚本不会覆盖 `ghcr.io/chengkni/aliyun-ddns` 的发布标签。
+
 ## 安全
 
 - 仓库和镜像中不含任何凭据；`.env` 被 `.gitignore` / `.dockerignore` 双重排除。

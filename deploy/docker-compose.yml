@@ -1,12 +1,13 @@
 # DDNS 独立部署（只包含 aliyun-ddns）
 #
 # 项目名固定为 aliyun-ddns；容器名同为 aliyun-ddns。
-# 镜像由 GitHub Actions 构建并推送到 GHCR，部署方只 pull、不本地构建。
+# 默认使用 GitHub Actions 推送到 GHCR 的发布镜像；
+# 本地构建/热修复时可在 .env 里设置 ALIYUN_DDNS_IMAGE=chengkni/aliyun-ddns:local。
 name: aliyun-ddns
 
 services:
   ddns:
-    image: ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0
+    image: ${ALIYUN_DDNS_IMAGE:-ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0}
     container_name: aliyun-ddns
     restart: unless-stopped
     init: true

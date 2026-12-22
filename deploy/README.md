@@ -2,7 +2,7 @@
 
 - Compose 项目名：`aliyun-ddns`
 - 容器名：`aliyun-ddns`
-- 镜像：`ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0`（从 GHCR 拉取，不本地构建）
+- 镜像：默认 `ghcr.io/chengkni/aliyun-ddns:ddns-2.1.0`（从 GHCR 拉取）；本地构建时用 `chengkni/aliyun-ddns:local`（见下方“本地构建”）
 
 ## 文件
 
@@ -34,6 +34,27 @@ docker compose logs -f
 轮询间隔=120s，TTL=600s ...
 A 记录拉取完成：N 个 RR
 ```
+
+## 本地构建（不依赖 GitHub Actions）
+
+拉取最新代码后在仓库根目录执行本地构建脚本，先跑单元测试，再用本机 Docker 构建镜像：
+
+```bash
+git pull
+./scripts/build.sh --yes                  # 默认构建 chengkni/aliyun-ddns:local
+./scripts/build.sh --dry-run              # 只看构建计划
+./scripts/build.sh --tag chengkni/aliyun-ddns:local --yes
+```
+
+在 `deploy/.env` 中用 `ALIYUN_DDNS_IMAGE=chengkni/aliyun-ddns:local` 指定本地镜像，然后重建容器：
+
+```bash
+cd deploy
+docker compose up -d --force-recreate
+```
+
+回滚到发布镜像：删除 `.env` 里的 `ALIYUN_DDNS_IMAGE` 或改回 GHCR 标签，再 `docker compose pull && docker compose up -d --force-recreate`。
+脚本拒绝覆盖 `ghcr.io/chengkni/aliyun-ddns` 的发布标签，避免和 CI 产物混淆。
 
 ## 轮询与 TTL
 
